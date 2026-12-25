@@ -9,7 +9,7 @@ export interface SourceHit {
 }
 
 const JS_EXT = new Set(['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs', 'vue', 'svelte']);
-const MARKUP_EXT = new Set(['jsx', 'tsx', 'vue', 'svelte', 'html', 'htm']);
+const MARKUP_EXT = new Set(['jsx', 'tsx', 'vue', 'svelte', 'astro', 'html', 'htm']);
 
 export function sourceKind(relPath: string): { script: boolean; markup: boolean; ext: string } | undefined {
   const lower = relPath.toLowerCase();
@@ -19,7 +19,7 @@ export function sourceKind(relPath: string): { script: boolean; markup: boolean;
   if (lower.endsWith('.blade.php')) return { script: false, markup: true, ext: 'blade' };
   const ext = lower.slice(lower.lastIndexOf('.') + 1);
   if (JS_EXT.has(ext)) return { script: true, markup: MARKUP_EXT.has(ext), ext };
-  if (ext === 'html' || ext === 'htm') return { script: false, markup: true, ext };
+  if (ext === 'html' || ext === 'htm' || ext === 'astro') return { script: false, markup: true, ext };
   return undefined;
 }
 
@@ -63,7 +63,20 @@ export function scanSource(text: string, relPath: string, opts: ScanOptions): So
   };
 
   let inScript = false;
+  let frontmatterState: 'none' | 'before' | 'inside' | 'done' = kind.ext === 'astro' ? 'before' : 'none';
   lines.forEach((line, idx) => {
+    if (frontmatterState === 'before') {
+      if (line.trim() === '') return;
+      if (line.trim() === '---') {
+        frontmatterState = 'inside';
+        return;
+      }
+      frontmatterState = 'done';
+    } else if (frontmatterState === 'inside') {
+      if (line.trim() === '---') frontmatterState = 'done';
+      return;
+    }
+
     const orig = original[idx] ?? '';
     const prev = original[idx - 1] ?? '';
     if (/bidi-guard-ignore(?!-next-line)/.test(orig) || /bidi-guard-ignore-next-line/.test(prev)) return;

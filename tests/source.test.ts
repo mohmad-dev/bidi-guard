@@ -74,4 +74,27 @@ describe('scanSource', () => {
     assert.equal(hits[0]?.ruleId, 'source/hardcoded-arabic');
     assert.equal(hits[0]?.line, 3);
   });
+
+  it('supports Astro components, skips frontmatter, and reports exact line numbers', () => {
+    const astro = [
+      '---',
+      'const note = "مرحبا";',
+      'const title = t("hero.title");',
+      '---',
+      '<h1>{t("hero.title")}</h1>',
+      '<button>اطلب الآن</button>'
+    ].join('\n');
+    const hits = scanSource(astro, 'src/pages/index.astro', { allowText: [] });
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0]?.ruleId, 'source/hardcoded-arabic');
+    assert.equal(hits[0]?.line, 6);
+
+    const clean = [
+      '---',
+      'const label = t("hero.title");',
+      '---',
+      '<section><h1>{label}</h1><p>{t("hero.subtitle")}</p></section>'
+    ].join('\n');
+    assert.equal(scanSource(clean, 'src/pages/clean.astro', { allowText: [] }).length, 0);
+  });
 });

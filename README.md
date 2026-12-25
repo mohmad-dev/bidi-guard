@@ -119,7 +119,7 @@ Run in GitHub Actions with inline PR annotations:
 | `digits/wrong-script` | `warn` | Persian/Urdu digits (`۰-۹`) inside `ar`, or Arabic-Indic digits (`٠-٩`) inside `fa`/`ur` |
 | `digits/inconsistent-locale` | `warn` | Outlier digit system across a locale (auto-detected by majority, or enforced via `digits: "latin" \| "native"`) |
 | `plural/missing-forms` | `error` | Missing CLDR plural forms in ICU `{count, plural, ...}`, i18next `_one`/`_other` suffix groups, or Laravel pipe strings (`ar` requires `zero, one, two, few, many, other`; `he` requires `one, two, other`) |
-| `source/hardcoded-arabic` | `warn` | Hardcoded Arabic text in `.js`, `.jsx`, `.ts`, `.tsx`, `.vue`, `.svelte`, `.blade.php`, `.html` |
+| `source/hardcoded-arabic` | `warn` | Hardcoded Arabic text in `.js`, `.jsx`, `.ts`, `.tsx`, `.vue`, `.svelte`, `.astro`, `.blade.php`, `.html` |
 | `source/hardcoded-text` | `warn` | Hardcoded English UI text nodes and user-facing attributes (`placeholder`, `title`, `alt`, `aria-label`, `label`) in markup files |
 
 ---
