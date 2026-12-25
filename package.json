@@ -1,6 +1,6 @@
 {
   "name": "@mohmad-dev/bidi-guard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Zero-dependency Arabic i18n & bidi QA for CI: ar-vs-en locale key drift, broken Arabic plural forms, bidi isolate/punctuation bugs, digit-system mix-ups and hardcoded UI strings.",
   "keywords": [
     "arabic",
