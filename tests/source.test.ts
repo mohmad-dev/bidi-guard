@@ -97,4 +97,36 @@ describe('scanSource', () => {
     ].join('\n');
     assert.equal(scanSource(clean, 'src/pages/clean.astro', { allowText: [] }).length, 0);
   });
+
+  it('scans Vue SFC <template> while skipping <script>, <script setup>, and <style> with preserved line numbers', () => {
+    const vue = [
+      '<script setup lang="ts">',
+      'const label = "مرحبا من السكربت";',
+      '</script>',
+      '<script>',
+      'export const fallback = "نص تجريبي";',
+      '</script>',
+      '<template>',
+      '  <div>',
+      '    <h1>{{ t("hero.title") }}</h1>',
+      '    <button>اطلب الآن</button>',
+      '    <p>Order summary</p>',
+      '  </div>',
+      '</template>',
+      '<style scoped>',
+      '.title::after { content: "مرحبا"; }',
+      '</style>'
+    ].join('\n');
+    const hits = scanSource(vue, 'src/components/Hero.vue', { allowText: [] });
+    assert.deepEqual(
+      hits.map((h) => [h.ruleId, h.line]),
+      [
+        ['source/hardcoded-arabic', 10],
+        ['source/hardcoded-text', 11]
+      ]
+    );
+
+    const noTemplate = '<script setup>\nconst label = "مرحبا";\n</script>\n<style>.a { color: red; }</style>';
+    assert.equal(scanSource(noTemplate, 'src/composables/useHero.vue', { allowText: [] }).length, 0);
+  });
 });
