@@ -1,0 +1,11 @@
+{
+  "welcome": "Welcome to {brand}! Let's get started.",
+  "supportPhone": "Call support at +20 100 555 0199",
+  "shippingProgress": "Shipped 3 of 5 items",
+  "planNotice": "You are on the Pro Plan right now.",
+  "cart": {
+    "items": "{count, plural, one {# item} other {# items}}",
+    "applyCoupon": "Apply coupon",
+    "refundPolicy": "30-day money-back guarantee"
+  }
+}

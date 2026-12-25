@@ -1,0 +1,77 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { scanSource, sourceKind } from '../src/source.js';
+
+describe('scanSource', () => {
+  it('flags hardcoded Arabic and English UI text in TSX', () => {
+    const code = [
+      'export function Card() {',
+      '  // تعليق عربي لا يجب التبليغ عنه',
+      '  return (',
+      '    <div>',
+      '      <h1>أهلاً بك</h1>',
+      '      <p>Order summary</p>',
+      '      <input placeholder="Enter email" />',
+      '    </div>',
+      '  );',
+      '}'
+    ].join('\n');
+
+    const hits = scanSource(code, 'src/Card.tsx', { allowText: [] });
+    assert.deepEqual(
+      hits.map((h) => [h.ruleId, h.line]),
+      [
+        ['source/hardcoded-arabic', 5],
+        ['source/hardcoded-text', 6],
+        ['source/hardcoded-text', 7]
+      ]
+    );
+  });
+
+  it('honors inline ignore comments and allowText', () => {
+    const code = [
+      'export function Nav() {',
+      '  return (',
+      '    <nav>',
+      '      <span>Acme Corp</span>',
+      '      {/* bidi-guard-ignore-next-line */}',
+      '      <p>نص مستثنى</p>',
+      '      <p>Allowed inline</p> // bidi-guard-ignore',
+      '    </nav>',
+      '  );',
+      '}'
+    ].join('\n');
+
+    const hits = scanSource(code, 'src/Nav.tsx', { allowText: ['Acme Corp'] });
+    assert.equal(hits.length, 0);
+  });
+
+  it('skips test files, declaration files, and script/style blocks in HTML', () => {
+    assert.equal(sourceKind('src/Card.test.tsx'), undefined);
+    assert.equal(sourceKind('src/types.d.ts'), undefined);
+    assert.equal(sourceKind('__tests__/foo.tsx'), undefined);
+
+    const html = [
+      '<html>',
+      '<style>.btn { color: red; }</style>',
+      '<script>const label = "Not UI";</script>',
+      '<body><p>Visible copy</p></body>',
+      '</html>'
+    ].join('\n');
+    const hits = scanSource(html, 'views/page.html', { allowText: [] });
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0]?.line, 4);
+  });
+
+  it('supports Laravel Blade templates and ignores Blade comments', () => {
+    const blade = [
+      '{{-- تعليق بليد --}}',
+      '<h1>{{ __("messages.title") }}</h1>',
+      '<button>اطلب الآن</button>'
+    ].join('\n');
+    const hits = scanSource(blade, 'resources/views/home.blade.php', { allowText: [] });
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0]?.ruleId, 'source/hardcoded-arabic');
+    assert.equal(hits[0]?.line, 3);
+  });
+});

@@ -1,0 +1,11 @@
+{
+  "welcome": "مرحبًا بك في {brand}! لنبدأ الآن.",
+  "supportPhone": "اتصل بالدعم على +20 100 555 0199",
+  "shippingProgress": "تم شحن 3 من أصل ٥ منتجات",
+  "planNotice": "أنت تستخدم باقة \u2068Pro Plan الآن.",
+  "cart": {
+    "items": "{count, plural, one {عنصر واحد} other {# عناصر}}",
+    "applyCoupon": "Apply coupon"
+  },
+  "legacyBanner": "عرض قديم منتهي"
+}

@@ -1,0 +1,63 @@
+{
+  "name": "@mohmad-dev/bidi-guard",
+  "version": "0.1.0",
+  "description": "Zero-dependency Arabic i18n & bidi QA for CI: ar-vs-en locale key drift, broken Arabic plural forms, bidi isolate/punctuation bugs, digit-system mix-ups and hardcoded UI strings.",
+  "keywords": [
+    "arabic",
+    "rtl",
+    "bidi",
+    "bidirectional",
+    "i18n",
+    "l10n",
+    "localization",
+    "plural",
+    "icu",
+    "i18next",
+    "laravel",
+    "locale",
+    "linter",
+    "qa",
+    "ci",
+    "cli",
+    "typescript"
+  ],
+  "homepage": "https://github.com/mohmad-dev/bidi-guard",
+  "bugs": "https://github.com/mohmad-dev/bidi-guard/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mohmad-dev/bidi-guard.git"
+  },
+  "license": "MIT",
+  "author": "mohmad-dev",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "bidi-guard": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node scripts/run-tests.mjs",
+    "demo": "npm run build && node dist/cli.js examples/demo --no-color",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}

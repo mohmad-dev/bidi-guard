@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.test-build/
+*.tgz
+.DS_Store
+.env
+.env.*
+!.env.example
