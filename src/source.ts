@@ -30,8 +30,10 @@ function blank(s: string): string {
 /** Replaces comments with spaces (newlines preserved) so line/column numbers stay valid. */
 export function stripComments(text: string, ext: string): string {
   let out = text.replace(/<!--[\s\S]*?-->/g, blank).replace(/\{\{--[\s\S]*?--\}\}/g, blank);
-  if (ext === 'vue' || ext === 'svelte') {
-    out = out.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, blank);
+  if (ext === 'vue' || ext === 'svelte' || ext === 'astro' || ext === 'html' || ext === 'htm') {
+    // Astro frontmatter is code: a "<script>" mentioned there must not reach into the markup below it.
+    const markupStart = ext === 'astro' ? (/^\s*---[^\n]*\n[\s\S]*?\n---[^\S\n]*(?=\n|$)/.exec(out)?.[0].length ?? 0) : 0;
+    out = out.slice(0, markupStart) + out.slice(markupStart).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, blank);
   }
   if (ext !== 'html' && ext !== 'htm' && ext !== 'blade') {
     out = out.replace(/\/\*[\s\S]*?\*\//g, blank);
