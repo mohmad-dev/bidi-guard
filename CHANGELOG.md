@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.4.0] - 2026-12-26
+
+### Fixed
+
+- Svelte source scanning now skips script and style blocks, preserving original line numbers. Thanks to @karabarez (#6).
+
 ## [0.3.0] - 2026-12-25
 
 ### Fixed
