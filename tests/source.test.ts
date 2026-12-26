@@ -129,4 +129,38 @@ describe('scanSource', () => {
     const noTemplate = '<script setup>\nconst label = "مرحبا";\n</script>\n<style>.a { color: red; }</style>';
     assert.equal(scanSource(noTemplate, 'src/composables/useHero.vue', { allowText: [] }).length, 0);
   });
+
+  it('scans Svelte markup while skipping <script>, <script context="module">, and <style> with preserved line numbers', () => {
+    assert.deepEqual(sourceKind('src/lib/Hero.svelte'), { script: true, markup: true, ext: 'svelte' });
+
+    const svelte = [
+      '<script context="module">',
+      '  export const title = "مرحبا من الوحدة";',
+      '</script>',
+      '<script lang="ts" generics="T extends Record<string, unknown>">',
+      '  // تعليق',
+      '  const label = "مرحبا من السكربت"; const box = "<p>Not markup here</p>";',
+      '</script>',
+      '',
+      '{#if ready}',
+      '  <h1>{$t("hero.title")}</h1>',
+      '  <button on:click={buy}>اطلب الآن</button>',
+      '  <p>Order summary</p>',
+      '{/if}',
+      '',
+      '<style lang="scss">',
+      '  .title::after { content: "مرحبا"; }',
+      '</style>'
+    ].join('\n');
+    assert.deepEqual(
+      scanSource(svelte, 'src/lib/Hero.svelte', { allowText: [] }).map((h) => [h.ruleId, h.line]),
+      [
+        ['source/hardcoded-arabic', 11],
+        ['source/hardcoded-text', 12]
+      ]
+    );
+
+    const clean = '<script>\n  let label = "مرحبا";\n</script>\n<h1>{$t("hero.title")}</h1>\n<style>.a { content: "نص"; }</style>';
+    assert.equal(scanSource(clean, 'src/routes/+page.svelte', { allowText: [] }).length, 0);
+  });
 });
