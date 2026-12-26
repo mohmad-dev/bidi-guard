@@ -163,4 +163,53 @@ describe('scanSource', () => {
     const clean = '<script>\n  let label = "مرحبا";\n</script>\n<h1>{$t("hero.title")}</h1>\n<style>.a { content: "نص"; }</style>';
     assert.equal(scanSource(clean, 'src/routes/+page.svelte', { allowText: [] }).length, 0);
   });
+
+  it('scans Astro markup while skipping <script> and <style> with preserved line numbers', () => {
+    const astro = [
+      '---',
+      '// moves the text of <script> to a file',
+      'const title = t("hero.title");',
+      '---',
+      '<h1>{title}</h1>',
+      '<button>اطلب الآن</button>',
+      '<script>',
+      '  const label = "مرحبا من السكربت"; const box = "<p>Not markup here</p>";',
+      '</script>',
+      '<p>Order summary</p>',
+      '<style lang="scss">',
+      '  .title::after { content: "مرحبا"; }',
+      '</style>',
+      '<script is:inline>document.title = "عنوان";</script>'
+    ].join('\n');
+    assert.deepEqual(
+      scanSource(astro, 'src/pages/index.astro', { allowText: [] }).map((h) => [h.ruleId, h.line]),
+      [
+        ['source/hardcoded-arabic', 6],
+        ['source/hardcoded-text', 10]
+      ]
+    );
+  });
+
+  it('scans HTML markup while skipping <script> and <style> with preserved line numbers', () => {
+    const html = [
+      '<style>',
+      '  .title::after { content: "مرحبا"; }',
+      '</style>',
+      '<SCRIPT type="module">',
+      '  const label = "مرحبا من السكربت"; const box = "<p>Not markup here</p>";',
+      '</SCRIPT>',
+      '<button>اطلب الآن</button>',
+      '<script>document.title = "عنوان";</script>',
+      '<p>Order summary</p>'
+    ].join('\n');
+    for (const file of ['public/index.html', 'public/index.htm']) {
+      assert.deepEqual(
+        scanSource(html, file, { allowText: [] }).map((h) => [h.ruleId, h.line]),
+        [
+          ['source/hardcoded-arabic', 7],
+          ['source/hardcoded-text', 9]
+        ]
+      );
+    }
+  });
 });

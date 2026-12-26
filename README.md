@@ -233,7 +233,7 @@ Low-level helpers (`parseJsonEntries`, `checkBidi`, `checkDigitsInValue`, `digit
 ## Limitations
 
 - **JSON locale files only**: Currently parses `.json` locale files (Next.js / `next-intl` / `i18next` / Laravel JSON translations). PHP array files (`lang/ar/messages.php`), YAML, and `.po` catalogs are not yet parsed.
-- **Heuristic source scanner**: `source/hardcoded-arabic` and `source/hardcoded-text` use lightweight comment-stripped line scanning rather than a full JS/TS/HTML AST parser. Unusual multi-line JSX expressions may occasionally produce false positives or misses; use `allowText`, `ignore`, or `bidi-guard-ignore` comments where needed.
+- **Heuristic source scanner**: `source/hardcoded-arabic` and `source/hardcoded-text` use lightweight comment-stripped line scanning rather than a full JS/TS/HTML AST parser. `<script>` and `<style>` blocks in `.vue`, `.svelte`, `.astro`, and `.html` files are skipped. Unusual multi-line JSX expressions may occasionally produce false positives or misses; use `allowText`, `ignore`, or `bidi-guard-ignore` comments where needed.
 - **Plural detection scope**: Covers ICU `plural` syntax, i18next `_zero`/`_one`/`_two`/`_few`/`_many`/`_other` key suffixes, and Laravel pipe strings without explicit `{n}`/`[a,b]` selectors. Complex custom pluralization functions are outside static analysis.
 - **No auto-fix writer**: Findings include concrete `fix` recommendations, but `bidi-guard` never mutates your locale or source files automatically.
 
