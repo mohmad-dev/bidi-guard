@@ -17,6 +17,7 @@ export function sourceKind(relPath: string): { script: boolean; markup: boolean;
   if (/(^|\/)(__tests__|__mocks__|tests?|specs?|stories|fixtures)\//.test(lower)) return undefined;
   if (/\.(test|spec|stories)\.[a-z]+$/.test(lower)) return undefined;
   if (lower.endsWith('.blade.php')) return { script: false, markup: true, ext: 'blade' };
+  if (lower.endsWith('.twig')) return { script: false, markup: true, ext: 'twig' };
   const ext = lower.slice(lower.lastIndexOf('.') + 1);
   if (JS_EXT.has(ext)) return { script: true, markup: MARKUP_EXT.has(ext), ext };
   if (ext === 'html' || ext === 'htm' || ext === 'astro') return { script: false, markup: true, ext };
@@ -30,12 +31,20 @@ function blank(s: string): string {
 /** Replaces comments with spaces (newlines preserved) so line/column numbers stay valid. */
 export function stripComments(text: string, ext: string): string {
   let out = text.replace(/<!--[\s\S]*?-->/g, blank).replace(/\{\{--[\s\S]*?--\}\}/g, blank);
-  if (ext === 'vue' || ext === 'svelte' || ext === 'astro' || ext === 'html' || ext === 'htm') {
+  if (ext === 'twig') {
+    // Twig comments, expressions and block tags are template logic, not UI copy. Blank them
+    // (keeping newlines) so text around a block tag is still scanned and lines stay valid.
+    out = out
+      .replace(/\{#[\s\S]*?#\}/g, blank)
+      .replace(/\{\{[\s\S]*?\}\}/g, blank)
+      .replace(/\{%[\s\S]*?%\}/g, blank);
+  }
+  if (ext === 'vue' || ext === 'svelte' || ext === 'astro' || ext === 'html' || ext === 'htm' || ext === 'twig') {
     // Astro frontmatter is code: a "<script>" mentioned there must not reach into the markup below it.
     const markupStart = ext === 'astro' ? (/^\s*---[^\n]*\n[\s\S]*?\n---[^\S\n]*(?=\n|$)/.exec(out)?.[0].length ?? 0) : 0;
     out = out.slice(0, markupStart) + out.slice(markupStart).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, blank);
   }
-  if (ext !== 'html' && ext !== 'htm' && ext !== 'blade') {
+  if (ext !== 'html' && ext !== 'htm' && ext !== 'blade' && ext !== 'twig') {
     out = out.replace(/\/\*[\s\S]*?\*\//g, blank);
     out = out
       .split('\n')

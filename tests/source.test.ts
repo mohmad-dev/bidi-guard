@@ -75,6 +75,37 @@ describe('scanSource', () => {
     assert.equal(hits[0]?.line, 3);
   });
 
+  it('supports Twig templates and ignores comments, expressions, and block tags', () => {
+    assert.deepEqual(sourceKind('templates/home.html.twig'), { script: false, markup: true, ext: 'twig' });
+
+    const twig = [
+      '{# تعليق تجريبي #}',
+      '<h1>{{ "messages.title"|trans }}</h1>',
+      '{% if user %}',
+      '  <button>اطلب الآن</button>',
+      '{% endif %}',
+      '<p>Order summary</p>',
+      '<input placeholder="{{ \'form.email\'|trans }}" />',
+      '<script>const label = "مرحبا من السكربت"; const box = "<p>Not markup</p>";</script>'
+    ].join('\n');
+    const hits = scanSource(twig, 'templates/home.html.twig', { allowText: [] });
+    assert.deepEqual(
+      hits.map((h) => [h.ruleId, h.line]),
+      [
+        ['source/hardcoded-arabic', 4],
+        ['source/hardcoded-text', 6]
+      ]
+    );
+
+    const clean = [
+      '{# تعليق بالعربية #}',
+      '{% set greeting = \'مرحبا\' %}',
+      '<h1>{{ \'hero.title\'|trans }}</h1>',
+      '{% if user %}<p>{{ \'hero.subtitle\'|trans }}</p>{% endif %}'
+    ].join('\n');
+    assert.equal(scanSource(clean, 'templates/clean.twig', { allowText: [] }).length, 0);
+  });
+
   it('supports Astro components, skips frontmatter, and reports exact line numbers', () => {
     const astro = [
       '---',
