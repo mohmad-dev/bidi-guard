@@ -243,4 +243,32 @@ describe('scanSource', () => {
       );
     }
   });
+
+  it('scans ERB markup while skipping <script> and <style> with preserved line numbers', () => {
+    const erb = [
+      '<style>',
+      '  .title::after { content: "مرحبا"; }',
+      '</style>',
+      '<h1><%= t("hero.title") %></h1>',
+      '<button>اطلب الآن</button>',
+      '<script>',
+      '  const label = "مرحبا من السكربت"; const box = "<p>Not markup here</p>";',
+      '</script>',
+      '<p>Order summary</p>',
+      '<script>document.title = "عنوان";</script>',
+      '<%# تعليق لا يظهر %>',
+      '<%= user.name %>'
+    ].join('\n');
+    for (const file of ['app/views/home/index.html.erb', 'app/views/home/_card.erb']) {
+      assert.deepEqual(
+        scanSource(erb, file, { allowText: [] }).map((h) => [h.ruleId, h.line]),
+        [
+          ['source/hardcoded-arabic', 5],
+          ['source/hardcoded-text', 9]
+        ]
+      );
+    }
+    const clean = '<script>\n  let label = "مرحبا";\n</script>\n<h1><%= t("hero.title") %></h1>\n<style>.a { content: "نص"; }</style>';
+    assert.equal(scanSource(clean, 'app/views/home/clean.html.erb', { allowText: [] }).length, 0);
+  });
 });
