@@ -22,9 +22,10 @@ const SCRIPT_STYLE_MARKUP_EXT = new Set([
   'ejs',
   'hbs',
   'njk',
-  'liquid'
+  'liquid',
+  'mustache'
 ]);
-const TEMPLATE_MARKUP_EXT = new Set(['html', 'htm', 'blade', 'twig', 'erb', 'ejs', 'hbs', 'njk', 'liquid']);
+const TEMPLATE_MARKUP_EXT = new Set(['html', 'htm', 'blade', 'twig', 'erb', 'ejs', 'hbs', 'njk', 'liquid', 'mustache']);
 const TEMPLATE_SUFFIXES: ReadonlyArray<readonly [string, string]> = [
   ['.blade.php', 'blade'],
   ['.twig', 'twig'],
@@ -32,7 +33,8 @@ const TEMPLATE_SUFFIXES: ReadonlyArray<readonly [string, string]> = [
   ['.ejs', 'ejs'],
   ['.hbs', 'hbs'],
   ['.njk', 'njk'],
-  ['.liquid', 'liquid']
+  ['.liquid', 'liquid'],
+  ['.mustache', 'mustache']
 ];
 
 export function sourceKind(relPath: string): { script: boolean; markup: boolean; ext: string } | undefined {
@@ -250,6 +252,15 @@ export function stripComments(text: string, ext: string): string {
     // (keeping newlines) so text around an expression is still scanned and lines stay valid.
     out = out
       .replace(/\{\{!--[\s\S]*?--\}\}/g, blank)
+      .replace(/\{\{\{[\s\S]*?\}\}\}/g, blank)
+      .replace(/\{\{[\s\S]*?\}\}/g, blank);
+  }
+  if (ext === 'mustache') {
+    // Mustache comments ({{! }}), triple-brace (unescaped) and plain {{ }} tags are template
+    // logic, not UI copy. Comments and triple braces go first because they may hold "}}". Blank
+    // them (keeping newlines) so text around a tag is still scanned and lines stay valid.
+    out = out
+      .replace(/\{\{![\s\S]*?\}\}/g, blank)
       .replace(/\{\{\{[\s\S]*?\}\}\}/g, blank)
       .replace(/\{\{[\s\S]*?\}\}/g, blank);
   }

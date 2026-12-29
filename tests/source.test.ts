@@ -250,6 +250,43 @@ describe('scanSource', () => {
     assert.equal(scanSource(clean, 'sections/clean.liquid', { allowText: [] }).length, 0);
   });
 
+  it('supports Mustache templates and ignores comments, sections, and tags', () => {
+    assert.deepEqual(sourceKind('templates/home.mustache'), { script: false, markup: true, ext: 'mustache' });
+    assert.deepEqual(sourceKind('templates/partials/Card.MUSTACHE'), { script: false, markup: true, ext: 'mustache' });
+
+    const mustache = [
+      '{{! تعليق تجريبي }}',
+      '<h1>{{t "messages.title"}}</h1>',
+      '{{#user}}',
+      '  <button>اطلب الآن</button>',
+      '{{/user}}',
+      '<p>Order summary</p>',
+      '<input placeholder="{{t \'form.email\'}}" />',
+      '<div>{{{body}}}</div>',
+      '<p>{{& rawHtml }}</p>',
+      '<script>const label = "مرحبا من السكربت"; const box = "<p>Not markup</p>";</script>',
+      '<style>.title::after { content: "مرحبا"; }</style>'
+    ].join('\n');
+    const hits = scanSource(mustache, 'templates/home.mustache', { allowText: [] });
+    assert.deepEqual(
+      hits.map((h) => [h.ruleId, h.line, h.column]),
+      [
+        ['source/hardcoded-arabic', 4, 11],
+        ['source/hardcoded-text', 6, 4]
+      ]
+    );
+
+    const clean = [
+      '{{! تعليق بالعربية }}',
+      '{{#items}}<li>{{name}}</li>{{/items}}',
+      '<h1>{{t "hero.title"}}</h1>',
+      '{{^user}}<p>{{t "hero.subtitle"}}</p>{{/user}}',
+      '{{> login-form}}',
+      '{{{t "hero.html"}}}'
+    ].join('\n');
+    assert.equal(scanSource(clean, 'templates/clean.mustache', { allowText: [] }).length, 0);
+  });
+
   it('supports Astro components, skips frontmatter, and reports exact line numbers', () => {
     const astro = [
       '---',
