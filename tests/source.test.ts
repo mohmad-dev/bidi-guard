@@ -204,7 +204,10 @@ describe('scanSource', () => {
       '<%# تعليق بالعربية don\'t report %>',
       '<% items.forEach((item) => { %><li><%= t(item.label) %></li><% }) %>',
       '<h1><%= t("hero.title", { tag: "a%>b" }) %></h1>',
+      '<% const single = \'x%>y\'; const tpl = `z%>w`; // don\'t trip on apostrophe %>',
+      '<%\n  const multi = "مرحبا";\n-%>',
       '<% if (user) { %><p><%- t("hero.subtitle", { name: user.name }) %></p><% } %>',
+      '<p><%%= t("literal.tag") %></p>',
       '<script>const s = "مرحبا";</script>',
       '<style>.a { content: "نص"; }</style>'
     ].join('\n');

@@ -47,8 +47,76 @@ function blank(s: string): string {
 }
 
 /**
+ * Finds the exclusive end index of an EJS tag starting at `openIdx` (`<%`),
+ * or `-1` if unclosed. Respects quoted strings and JS comments inside code tags
+ * so `%>` inside a string literal does not end the tag early.
+ */
+function findEjsTagEnd(text: string, openIdx: number): number {
+  if (text[openIdx + 2] === '#') {
+    const close = text.indexOf('%>', openIdx + 3);
+    return close === -1 ? -1 : close + 2;
+  }
+
+  let quote: "'" | '"' | '`' | null = null;
+  let inLineComment = false;
+  let inBlockComment = false;
+  let j = openIdx + 2;
+
+  while (j < text.length) {
+    const ch = text[j]!;
+    if (inLineComment) {
+      if (ch === '\n') inLineComment = false;
+      else if (ch === '%' && text[j + 1] === '>') return j + 2;
+      j += 1;
+      continue;
+    }
+    if (inBlockComment) {
+      if (ch === '*' && text[j + 1] === '/') {
+        inBlockComment = false;
+        j += 2;
+        continue;
+      }
+      j += 1;
+      continue;
+    }
+    if (quote) {
+      if (ch === '\\') {
+        j += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      j += 1;
+      continue;
+    }
+    if (ch === '/' && text[j + 1] === '/') {
+      inLineComment = true;
+      j += 2;
+      continue;
+    }
+    if (ch === '/' && text[j + 1] === '*') {
+      inBlockComment = true;
+      j += 2;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      j += 1;
+      continue;
+    }
+    if (ch === '%' && text[j + 1] === '>') return j + 2;
+    j += 1;
+  }
+
+  if (quote !== null || inBlockComment) {
+    const close = text.indexOf('%>', openIdx + 2);
+    return close === -1 ? -1 : close + 2;
+  }
+  return -1;
+}
+
+/**
  * Blanks EJS tags (<% %>, <%= %>, <%- %>, <%_ _%>, <%# %>, including -%> / _%> closers)
- * while ignoring %> inside quoted strings in code tags. Preserves newlines.
+ * while preserving newlines and leaving `<%%` literal escapes intact.
  */
 function blankEjsTags(text: string): string {
   let out = '';
@@ -64,74 +132,7 @@ function blankEjsTags(text: string): string {
       i += 1;
       continue;
     }
-
-    const isComment = text[i + 2] === '#';
-    let j = i + (isComment ? 3 : 2);
-    let end = -1;
-
-    if (isComment) {
-      const close = text.indexOf('%>', j);
-      if (close !== -1) end = close + 2;
-    } else {
-      let quote: "'" | '"' | '`' | null = null;
-      let inLineComment = false;
-      let inBlockComment = false;
-      while (j < text.length) {
-        const ch = text[j]!;
-        if (inLineComment) {
-          if (ch === '\n') inLineComment = false;
-          else if (ch === '%' && text[j + 1] === '>') {
-            end = j + 2;
-            break;
-          }
-          j += 1;
-          continue;
-        }
-        if (inBlockComment) {
-          if (ch === '*' && text[j + 1] === '/') {
-            inBlockComment = false;
-            j += 2;
-            continue;
-          }
-          j += 1;
-          continue;
-        }
-        if (quote) {
-          if (ch === '\\') {
-            j += 2;
-            continue;
-          }
-          if (ch === quote) quote = null;
-          j += 1;
-          continue;
-        }
-        if (ch === '/' && text[j + 1] === '/') {
-          inLineComment = true;
-          j += 2;
-          continue;
-        }
-        if (ch === '/' && text[j + 1] === '*') {
-          inBlockComment = true;
-          j += 2;
-          continue;
-        }
-        if (ch === "'" || ch === '"' || ch === '`') {
-          quote = ch;
-          j += 1;
-          continue;
-        }
-        if (ch === '%' && text[j + 1] === '>') {
-          end = j + 2;
-          break;
-        }
-        j += 1;
-      }
-      if (end === -1 && (quote !== null || inBlockComment)) {
-        const close = text.indexOf('%>', i + 2);
-        if (close !== -1) end = close + 2;
-      }
-    }
-
+    const end = findEjsTagEnd(text, i);
     if (end === -1) {
       out += text.slice(i);
       break;
