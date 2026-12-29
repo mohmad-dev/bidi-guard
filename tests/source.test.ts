@@ -175,6 +175,42 @@ describe('scanSource', () => {
     assert.equal(scanSource(clean, 'src/clean.njk', { allowText: [] }).length, 0);
   });
 
+  it('supports EJS templates and ignores comments, tags, and script/style blocks', () => {
+    assert.deepEqual(sourceKind('views/home.ejs'), { script: false, markup: true, ext: 'ejs' });
+    assert.deepEqual(sourceKind('views/partials/Card.EJS'), { script: false, markup: true, ext: 'ejs' });
+
+    const ejs = [
+      '<%# تعليق تجريبي don\'t scan "مرحبا" -%>',
+      '<h1><%= t("messages.title") %></h1>',
+      '<%_ if (user) { _%>',
+      '  <button>اطلب الآن</button>',
+      '<% } -%>',
+      '<p>Order summary</p>',
+      '<input placeholder="<%= t(\'form.email\') %>" />',
+      '<%- include("partials/footer", { note: "مرحبا %> هنا" }) -%>',
+      '<script>const label = "مرحبا من السكربت"; const box = "<p>Not markup</p>";</script>',
+      '<style>.title::after { content: "مرحبا"; }</style>'
+    ].join('\n');
+    const hits = scanSource(ejs, 'views/home.ejs', { allowText: [] });
+    assert.deepEqual(
+      hits.map((h) => [h.ruleId, h.line, h.column]),
+      [
+        ['source/hardcoded-arabic', 4, 11],
+        ['source/hardcoded-text', 6, 4]
+      ]
+    );
+
+    const clean = [
+      '<%# تعليق بالعربية don\'t report %>',
+      '<% items.forEach((item) => { %><li><%= t(item.label) %></li><% }) %>',
+      '<h1><%= t("hero.title", { tag: "a%>b" }) %></h1>',
+      '<% if (user) { %><p><%- t("hero.subtitle", { name: user.name }) %></p><% } %>',
+      '<script>const s = "مرحبا";</script>',
+      '<style>.a { content: "نص"; }</style>'
+    ].join('\n');
+    assert.equal(scanSource(clean, 'views/clean.ejs', { allowText: [] }).length, 0);
+  });
+
   it('supports Astro components, skips frontmatter, and reports exact line numbers', () => {
     const astro = [
       '---',

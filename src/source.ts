@@ -11,6 +11,20 @@ export interface SourceHit {
 const JS_EXT = new Set(['js', 'jsx', 'ts', 'tsx', 'mjs', 'cjs', 'vue', 'svelte']);
 const MARKUP_EXT = new Set(['jsx', 'tsx', 'vue', 'svelte', 'astro', 'html', 'htm']);
 
+const SCRIPT_STYLE_MARKUP_EXT = new Set([
+  'vue',
+  'svelte',
+  'astro',
+  'html',
+  'htm',
+  'twig',
+  'erb',
+  'ejs',
+  'hbs',
+  'njk'
+]);
+const TEMPLATE_MARKUP_EXT = new Set(['html', 'htm', 'blade', 'twig', 'erb', 'ejs', 'hbs', 'njk']);
+
 export function sourceKind(relPath: string): { script: boolean; markup: boolean; ext: string } | undefined {
   const lower = relPath.toLowerCase();
   if (/\.d\.ts$/.test(lower)) return undefined;
@@ -19,6 +33,7 @@ export function sourceKind(relPath: string): { script: boolean; markup: boolean;
   if (lower.endsWith('.blade.php')) return { script: false, markup: true, ext: 'blade' };
   if (lower.endsWith('.twig')) return { script: false, markup: true, ext: 'twig' };
   if (lower.endsWith('.erb')) return { script: false, markup: true, ext: 'erb' };
+  if (lower.endsWith('.ejs')) return { script: false, markup: true, ext: 'ejs' };
   if (lower.endsWith('.hbs')) return { script: false, markup: true, ext: 'hbs' };
   if (lower.endsWith('.njk')) return { script: false, markup: true, ext: 'njk' };
   const ext = lower.slice(lower.lastIndexOf('.') + 1);
@@ -29,6 +44,102 @@ export function sourceKind(relPath: string): { script: boolean; markup: boolean;
 
 function blank(s: string): string {
   return s.replace(/[^\n]/g, ' ');
+}
+
+/**
+ * Blanks EJS tags (<% %>, <%= %>, <%- %>, <%_ _%>, <%# %>, including -%> / _%> closers)
+ * while ignoring %> inside quoted strings in code tags. Preserves newlines.
+ */
+function blankEjsTags(text: string): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    if (text.startsWith('<%%', i)) {
+      out += '<%%';
+      i += 3;
+      continue;
+    }
+    if (!text.startsWith('<%', i)) {
+      out += text[i];
+      i += 1;
+      continue;
+    }
+
+    const isComment = text[i + 2] === '#';
+    let j = i + (isComment ? 3 : 2);
+    let end = -1;
+
+    if (isComment) {
+      const close = text.indexOf('%>', j);
+      if (close !== -1) end = close + 2;
+    } else {
+      let quote: "'" | '"' | '`' | null = null;
+      let inLineComment = false;
+      let inBlockComment = false;
+      while (j < text.length) {
+        const ch = text[j]!;
+        if (inLineComment) {
+          if (ch === '\n') inLineComment = false;
+          else if (ch === '%' && text[j + 1] === '>') {
+            end = j + 2;
+            break;
+          }
+          j += 1;
+          continue;
+        }
+        if (inBlockComment) {
+          if (ch === '*' && text[j + 1] === '/') {
+            inBlockComment = false;
+            j += 2;
+            continue;
+          }
+          j += 1;
+          continue;
+        }
+        if (quote) {
+          if (ch === '\\') {
+            j += 2;
+            continue;
+          }
+          if (ch === quote) quote = null;
+          j += 1;
+          continue;
+        }
+        if (ch === '/' && text[j + 1] === '/') {
+          inLineComment = true;
+          j += 2;
+          continue;
+        }
+        if (ch === '/' && text[j + 1] === '*') {
+          inBlockComment = true;
+          j += 2;
+          continue;
+        }
+        if (ch === "'" || ch === '"' || ch === '`') {
+          quote = ch;
+          j += 1;
+          continue;
+        }
+        if (ch === '%' && text[j + 1] === '>') {
+          end = j + 2;
+          break;
+        }
+        j += 1;
+      }
+      if (end === -1 && (quote !== null || inBlockComment)) {
+        const close = text.indexOf('%>', i + 2);
+        if (close !== -1) end = close + 2;
+      }
+    }
+
+    if (end === -1) {
+      out += text.slice(i);
+      break;
+    }
+    out += blank(text.slice(i, end));
+    i = end;
+  }
+  return out;
 }
 
 /** Replaces comments with spaces (newlines preserved) so line/column numbers stay valid. */
@@ -48,6 +159,12 @@ export function stripComments(text: string, ext: string): string {
     // (keeping newlines) so text around a tag is still scanned and lines stay valid.
     out = out.replace(/<%#[\s\S]*?%>/g, blank).replace(/<%[\s\S]*?%>/g, blank);
   }
+  if (ext === 'ejs') {
+    // EJS comments and code/output tags are template logic, not UI copy. Blank them
+    // (keeping newlines) while respecting quoted strings inside code tags so "%>" inside
+    // a string literal does not terminate the tag early.
+    out = blankEjsTags(out);
+  }
   if (ext === 'hbs') {
     // Handlebars comments ({{!-- --}} and {{! }}), raw {{{ }}} and plain {{ }} expressions are
     // template logic, not UI copy. Long comments go first because they may hold "}}". Blank them
@@ -57,12 +174,12 @@ export function stripComments(text: string, ext: string): string {
       .replace(/\{\{\{[\s\S]*?\}\}\}/g, blank)
       .replace(/\{\{[\s\S]*?\}\}/g, blank);
   }
-  if (ext === 'vue' || ext === 'svelte' || ext === 'astro' || ext === 'html' || ext === 'htm' || ext === 'twig' || ext === 'erb' || ext === 'hbs' || ext === 'njk') {
+  if (SCRIPT_STYLE_MARKUP_EXT.has(ext)) {
     // Astro frontmatter is code: a "<script>" mentioned there must not reach into the markup below it.
     const markupStart = ext === 'astro' ? (/^\s*---[^\n]*\n[\s\S]*?\n---[^\S\n]*(?=\n|$)/.exec(out)?.[0].length ?? 0) : 0;
     out = out.slice(0, markupStart) + out.slice(markupStart).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, blank);
   }
-  if (ext !== 'html' && ext !== 'htm' && ext !== 'blade' && ext !== 'twig' && ext !== 'erb' && ext !== 'hbs' && ext !== 'njk') {
+  if (!TEMPLATE_MARKUP_EXT.has(ext)) {
     out = out.replace(/\/\*[\s\S]*?\*\//g, blank);
     out = out
       .split('\n')
