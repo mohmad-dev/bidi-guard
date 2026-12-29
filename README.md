@@ -21,7 +21,7 @@ Bilingual Arabic/English web apps frequently ship subtle localization bugs that 
 - **Missing 6-form Arabic plurals**: English has 2 plural forms (`one`, `other`), but Arabic has **6 CLDR categories** (`zero`, `one`, `two`, `few`, `many`, `other`). Shipping only `one`/`other` produces grammatically broken Arabic counts.
 - **Bidi control-character & punctuation reordering**: Unclosed `FSI`/`LRI` (`U+2068`/`U+2066`) isolates scramble everything after them; unisolated `+20 100…` or `-25%` flips the sign to the wrong side (`20+`); punctuation after a Latin word or `{placeholder}` before Arabic jumps across the Latin run.
 - **Digit-system inconsistency**: Mixing Latin (`0-9`), Arabic-Indic (`٠-٩`), and Persian/Urdu (`۰-۹`) digits within a string or across a locale makes numbers look broken and inconsistent.
-- **Locale drift & hardcoded strings**: Missing/extra/empty/untranslated keys in `ar.json` vs `en.json`, duplicate JSON keys silently overwritten by `JSON.parse`, and hardcoded Arabic or English strings left in JSX/TSX/Vue/Svelte/Blade/ERB/EJS/Handlebars/Nunjucks/HTML.
+- **Locale drift & hardcoded strings**: Missing/extra/empty/untranslated keys in `ar.json` vs `en.json`, duplicate JSON keys silently overwritten by `JSON.parse`, and hardcoded Arabic or English strings left in JSX/TSX/Vue/Svelte/Blade/ERB/EJS/Handlebars/Nunjucks/Liquid/HTML.
 
 ### How it fits with `rtlguard` and `envpilot`
 
@@ -141,7 +141,7 @@ Requires Node.js >= 18.
 | `digits/wrong-script` | `warn` | Persian/Urdu digits (`۰-۹`) inside `ar`, or Arabic-Indic digits (`٠-٩`) inside `fa`/`ur` |
 | `digits/inconsistent-locale` | `warn` | Outlier digit system across a locale (auto-detected by majority, or enforced via `digits: "latin" \| "native"`) |
 | `plural/missing-forms` | `error` | Missing CLDR plural forms in ICU `{count, plural, ...}`, i18next `_one`/`_other` suffix groups, or Laravel pipe strings (`ar` requires `zero, one, two, few, many, other`; `he` requires `one, two, other`) |
-| `source/hardcoded-arabic` | `warn` | Hardcoded Arabic text in `.js`, `.jsx`, `.ts`, `.tsx`, `.vue`, `.svelte`, `.astro`, `.blade.php`, `.erb`, `.ejs`, `.hbs`, `.njk`, `.html` |
+| `source/hardcoded-arabic` | `warn` | Hardcoded Arabic text in `.js`, `.jsx`, `.ts`, `.tsx`, `.vue`, `.svelte`, `.astro`, `.blade.php`, `.erb`, `.ejs`, `.hbs`, `.njk`, `.liquid`, `.html` |
 | `source/hardcoded-text` | `warn` | Hardcoded English UI text nodes and user-facing attributes (`placeholder`, `title`, `alt`, `aria-label`, `label`) in markup files |
 
 ---
@@ -255,7 +255,7 @@ Low-level helpers (`parseJsonEntries`, `checkBidi`, `checkDigitsInValue`, `digit
 ## Limitations
 
 - **JSON locale files only**: Currently parses `.json` locale files (Next.js / `next-intl` / `i18next` / Laravel JSON translations). PHP array files (`lang/ar/messages.php`), YAML, and `.po` catalogs are not yet parsed.
-- **Heuristic source scanner**: `source/hardcoded-arabic` and `source/hardcoded-text` use lightweight comment-stripped line scanning rather than a full JS/TS/HTML AST parser. `<script>` and `<style>` blocks in `.vue`, `.svelte`, `.astro`, `.erb`, `.ejs`, `.hbs`, `.njk`, and `.html` files are skipped. Unusual multi-line JSX expressions may occasionally produce false positives or misses; use `allowText`, `ignore`, or `bidi-guard-ignore` comments where needed.
+- **Heuristic source scanner**: `source/hardcoded-arabic` and `source/hardcoded-text` use lightweight comment-stripped line scanning rather than a full JS/TS/HTML AST parser. `<script>` and `<style>` blocks in `.vue`, `.svelte`, `.astro`, `.erb`, `.ejs`, `.hbs`, `.njk`, `.liquid`, and `.html` files are skipped. Unusual multi-line JSX expressions may occasionally produce false positives or misses; use `allowText`, `ignore`, or `bidi-guard-ignore` comments where needed.
 - **Plural detection scope**: Covers ICU `plural` syntax, i18next `_zero`/`_one`/`_two`/`_few`/`_many`/`_other` key suffixes, and Laravel pipe strings without explicit `{n}`/`[a,b]` selectors. Complex custom pluralization functions are outside static analysis.
 - **No auto-fix writer**: Findings include concrete `fix` recommendations, but `bidi-guard` never mutates your locale or source files automatically.
 

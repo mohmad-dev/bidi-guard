@@ -214,6 +214,42 @@ describe('scanSource', () => {
     assert.equal(scanSource(clean, 'views/clean.ejs', { allowText: [] }).length, 0);
   });
 
+  it('supports Liquid templates and ignores comments, tags, expressions, and script/style blocks', () => {
+    assert.deepEqual(sourceKind('sections/hero.liquid'), { script: false, markup: true, ext: 'liquid' });
+    assert.deepEqual(sourceKind('snippets/Card.LIQUID'), { script: false, markup: true, ext: 'liquid' });
+
+    const liquid = [
+      '{% comment %} تعليق تجريبي {{ "x" | t }} <p>Ignored</p> {% endcomment %}',
+      '<h1>{{ "sections.hero.title" | t }}</h1>',
+      '{%- if customer -%}',
+      '  <button>اطلب الآن</button>',
+      '{%- endif -%}',
+      '<p>Order summary</p>',
+      '<input placeholder="{{ \'form.email\' | t }}" />',
+      '{%- assign label = "مرحبا %} هنا" -%}',
+      '<script>const label = "مرحبا من السكربت"; const box = "<p>Not markup</p>";</script>',
+      '<style>.title::after { content: "مرحبا"; }</style>'
+    ].join('\n');
+    const hits = scanSource(liquid, 'sections/hero.liquid', { allowText: [] });
+    assert.deepEqual(
+      hits.map((h) => [h.ruleId, h.line, h.column]),
+      [
+        ['source/hardcoded-arabic', 4, 11],
+        ['source/hardcoded-text', 6, 4]
+      ]
+    );
+
+    const clean = [
+      '{%- comment -%}\n  تعليق متعدد الأسطر <span>Not UI</span>\n{%- endcomment -%}',
+      '{% for item in collection.products %}<li>{{- item.title | t -}}</li>{% endfor %}',
+      '<h1>{{ "hero.title" | t: tag: "a}}b" }}</h1>',
+      '{% assign note = "x%}y" %}<p>{{ note }}</p>',
+      '<script>const s = "مرحبا";</script>',
+      '<style>.a { content: "نص"; }</style>'
+    ].join('\n');
+    assert.equal(scanSource(clean, 'sections/clean.liquid', { allowText: [] }).length, 0);
+  });
+
   it('supports Astro components, skips frontmatter, and reports exact line numbers', () => {
     const astro = [
       '---',

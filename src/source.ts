@@ -21,21 +21,28 @@ const SCRIPT_STYLE_MARKUP_EXT = new Set([
   'erb',
   'ejs',
   'hbs',
-  'njk'
+  'njk',
+  'liquid'
 ]);
-const TEMPLATE_MARKUP_EXT = new Set(['html', 'htm', 'blade', 'twig', 'erb', 'ejs', 'hbs', 'njk']);
+const TEMPLATE_MARKUP_EXT = new Set(['html', 'htm', 'blade', 'twig', 'erb', 'ejs', 'hbs', 'njk', 'liquid']);
+const TEMPLATE_SUFFIXES: ReadonlyArray<readonly [string, string]> = [
+  ['.blade.php', 'blade'],
+  ['.twig', 'twig'],
+  ['.erb', 'erb'],
+  ['.ejs', 'ejs'],
+  ['.hbs', 'hbs'],
+  ['.njk', 'njk'],
+  ['.liquid', 'liquid']
+];
 
 export function sourceKind(relPath: string): { script: boolean; markup: boolean; ext: string } | undefined {
   const lower = relPath.toLowerCase();
   if (/\.d\.ts$/.test(lower)) return undefined;
   if (/(^|\/)(__tests__|__mocks__|tests?|specs?|stories|fixtures)\//.test(lower)) return undefined;
   if (/\.(test|spec|stories)\.[a-z]+$/.test(lower)) return undefined;
-  if (lower.endsWith('.blade.php')) return { script: false, markup: true, ext: 'blade' };
-  if (lower.endsWith('.twig')) return { script: false, markup: true, ext: 'twig' };
-  if (lower.endsWith('.erb')) return { script: false, markup: true, ext: 'erb' };
-  if (lower.endsWith('.ejs')) return { script: false, markup: true, ext: 'ejs' };
-  if (lower.endsWith('.hbs')) return { script: false, markup: true, ext: 'hbs' };
-  if (lower.endsWith('.njk')) return { script: false, markup: true, ext: 'njk' };
+  for (const [suffix, ext] of TEMPLATE_SUFFIXES) {
+    if (lower.endsWith(suffix)) return { script: false, markup: true, ext };
+  }
   const ext = lower.slice(lower.lastIndexOf('.') + 1);
   if (JS_EXT.has(ext)) return { script: true, markup: MARKUP_EXT.has(ext), ext };
   if (ext === 'html' || ext === 'htm' || ext === 'astro') return { script: false, markup: true, ext };
@@ -143,6 +150,72 @@ function blankEjsTags(text: string): string {
   return out;
 }
 
+/**
+ * Finds the exclusive end index of a Liquid `{{ ... }}` or `{% ... %}` tag starting
+ * right after its 2-char opener, respecting single/double-quoted strings so `}}` or `%}`
+ * inside string literals does not close the tag early.
+ */
+function findLiquidClose(text: string, startIdx: number, closeToken: string): number {
+  let quote: "'" | '"' | null = null;
+  let j = startIdx;
+  while (j < text.length) {
+    const ch = text[j]!;
+    if (quote) {
+      if (ch === '\\') {
+        j += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      j += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      j += 1;
+      continue;
+    }
+    if (text.startsWith(closeToken, j)) return j + closeToken.length;
+    j += 1;
+  }
+  const fallback = text.indexOf(closeToken, startIdx);
+  return fallback === -1 ? -1 : fallback + closeToken.length;
+}
+
+/**
+ * Blanks Liquid block comments (`{% comment %}...{% endcomment %}`, including `{%- -%}`),
+ * output expressions (`{{ }}` / `{{- -}}`), and tags (`{% %}` / `{%- -%}`) while preserving newlines.
+ */
+function blankLiquidTags(text: string): string {
+  const withoutBlockComments = text.replace(
+    /\{%-?\s*comment\s*-?%\}[\s\S]*?\{%-?\s*endcomment\s*-?%\}/g,
+    blank
+  );
+
+  let out = '';
+  let i = 0;
+  while (i < withoutBlockComments.length) {
+    const open = withoutBlockComments.startsWith('{{', i)
+      ? '{{'
+      : withoutBlockComments.startsWith('{%', i)
+        ? '{%'
+        : null;
+    if (!open) {
+      out += withoutBlockComments[i];
+      i += 1;
+      continue;
+    }
+    const close = open === '{{' ? '}}' : '%}';
+    const end = findLiquidClose(withoutBlockComments, i + 2, close);
+    if (end === -1) {
+      out += withoutBlockComments.slice(i);
+      break;
+    }
+    out += blank(withoutBlockComments.slice(i, end));
+    i = end;
+  }
+  return out;
+}
+
 /** Replaces comments with spaces (newlines preserved) so line/column numbers stay valid. */
 export function stripComments(text: string, ext: string): string {
   let out = text.replace(/<!--[\s\S]*?-->/g, blank).replace(/\{\{--[\s\S]*?--\}\}/g, blank);
@@ -154,6 +227,11 @@ export function stripComments(text: string, ext: string): string {
       .replace(/\{#[\s\S]*?#\}/g, blank)
       .replace(/\{\{[\s\S]*?\}\}/g, blank)
       .replace(/\{%[\s\S]*?%\}/g, blank);
+  }
+  if (ext === 'liquid') {
+    // Liquid uses {% comment %}...{% endcomment %} plus {{ }} / {% %} (and {%- -%} whitespace control).
+    // Blank block comments first so markup or example tags inside comments are never flagged.
+    out = blankLiquidTags(out);
   }
   if (ext === 'erb') {
     // ERB comments, expressions and block tags are template logic, not UI copy. Blank them
