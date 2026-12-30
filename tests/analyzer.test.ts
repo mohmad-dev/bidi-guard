@@ -50,6 +50,27 @@ describe('analyze() integration', () => {
     }
   });
 
+  it('discovers Jinja2 template suffixes in a normal project', () => {
+    const proj = makeProject({
+      'messages/en.json': JSON.stringify({ title: 'Title' }),
+      'messages/ar.json': JSON.stringify({ title: 'عنوان' }),
+      'templates/a.jinja': '<p>Visible copy</p>',
+      'templates/b.jinja2': '<p>مرحبا</p>',
+      'templates/c.j2': '<p>{{ _("عنوان") }}</p>',
+      'tests/ignored.j2': '<p>Ignored fixture</p>'
+    });
+    try {
+      const report = analyze(proj.dir);
+      assert.equal(report.summary.sourceFiles, 3);
+      assert.deepEqual(report.findings.map((f) => [f.file, f.ruleId, f.line, f.column]), [
+        ['templates/a.jinja', 'source/hardcoded-text', 1, 4],
+        ['templates/b.jinja2', 'source/hardcoded-arabic', 1, 4]
+      ]);
+    } finally {
+      proj.cleanup();
+    }
+  });
+
   it('detects missing, extra, empty, untranslated keys, and missing i18next plural forms', () => {
     const proj = makeProject({
       'locales/en/common.json': JSON.stringify({

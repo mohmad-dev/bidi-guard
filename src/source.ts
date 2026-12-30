@@ -23,9 +23,10 @@ const SCRIPT_STYLE_MARKUP_EXT = new Set([
   'hbs',
   'njk',
   'liquid',
-  'mustache'
+  'mustache',
+  'jinja2'
 ]);
-const TEMPLATE_MARKUP_EXT = new Set(['html', 'htm', 'blade', 'twig', 'erb', 'ejs', 'hbs', 'njk', 'liquid', 'mustache']);
+const TEMPLATE_MARKUP_EXT = new Set(['html', 'htm', 'blade', 'twig', 'erb', 'ejs', 'hbs', 'njk', 'liquid', 'mustache', 'jinja2']);
 const TEMPLATE_SUFFIXES: ReadonlyArray<readonly [string, string]> = [
   ['.blade.php', 'blade'],
   ['.twig', 'twig'],
@@ -34,7 +35,10 @@ const TEMPLATE_SUFFIXES: ReadonlyArray<readonly [string, string]> = [
   ['.hbs', 'hbs'],
   ['.njk', 'njk'],
   ['.liquid', 'liquid'],
-  ['.mustache', 'mustache']
+  ['.mustache', 'mustache'],
+  ['.jinja', 'jinja2'],
+  ['.jinja2', 'jinja2'],
+  ['.j2', 'jinja2']
 ];
 
 export function sourceKind(relPath: string): { script: boolean; markup: boolean; ext: string } | undefined {
@@ -218,6 +222,62 @@ function blankLiquidTags(text: string): string {
   return out;
 }
 
+/**
+ * Blanks Jinja2 comments, expressions and statements using the default
+ * delimiters, preserving offsets. Quoted strings and nested literals in
+ * expressions may contain delimiter-like text. This is not a Jinja parser.
+ */
+function blankJinjaTags(text: string): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const open = text.slice(i, i + 2);
+    if (open !== '{#' && open !== '{{' && open !== '{%') {
+      out += text[i];
+      i += 1;
+      continue;
+    }
+    let end = -1;
+    if (open === '{#') {
+      const close = text.indexOf('#}', i + 2);
+      if (close !== -1) end = close + 2;
+    } else {
+      const close = open === '{{' ? '}}' : '%}';
+      const stack: string[] = [];
+      let quote: "'" | '"' | null = null;
+      for (let j = i + 2; j < text.length; j += 1) {
+        const ch = text[j]!;
+        if (quote) {
+          if (ch === '\\') j += 1;
+          else if (ch === quote) quote = null;
+          continue;
+        }
+        if (ch === "'" || ch === '"') {
+          quote = ch;
+          continue;
+        }
+        if (stack.length === 0 && text.startsWith(close, j)) {
+          end = j + close.length;
+          break;
+        }
+        if (ch === '(' || ch === '[' || ch === '{') {
+          stack.push(ch === '(' ? ')' : ch === '[' ? ']' : '}');
+        } else if (ch === ')' || ch === ']' || ch === '}') {
+          if (stack.pop() !== ch) break;
+        }
+      }
+    }
+    if (end === -1) {
+      // Leave malformed/unclosed template text for manual review.
+      out += text.slice(i);
+      break;
+    }
+    out += blank(text.slice(i, end));
+    i = end;
+  }
+  return out;
+}
+
 /** Replaces comments with spaces (newlines preserved) so line/column numbers stay valid. */
 export function stripComments(text: string, ext: string): string {
   let out = text.replace(/<!--[\s\S]*?-->/g, blank).replace(/\{\{--[\s\S]*?--\}\}/g, blank);
@@ -229,6 +289,9 @@ export function stripComments(text: string, ext: string): string {
       .replace(/\{#[\s\S]*?#\}/g, blank)
       .replace(/\{\{[\s\S]*?\}\}/g, blank)
       .replace(/\{%[\s\S]*?%\}/g, blank);
+  }
+  if (ext === 'jinja2') {
+    out = blankJinjaTags(out);
   }
   if (ext === 'liquid') {
     // Liquid uses {% comment %}...{% endcomment %} plus {{ }} / {% %} (and {%- -%} whitespace control).

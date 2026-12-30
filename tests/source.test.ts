@@ -175,6 +175,64 @@ describe('scanSource', () => {
     assert.equal(scanSource(clean, 'src/clean.njk', { allowText: [] }).length, 0);
   });
 
+  it('recognizes Jinja2 suffixes and flags only visible copy with preserved positions', () => {
+    const jinja = [
+      '{#- تعليق {{ "example" }} -#}',
+      '<h1>{{- _("عنوان") -}}</h1>',
+      '{%- if user -%}',
+      '  <button>اطلب الآن</button>',
+      '{%- endif -%}',
+      '<p>Order summary</p>',
+      '<input placeholder="{{ _(\'Email address\') }}" />',
+      '<script>const label = "مرحبا";</script>',
+      '<style>.label::before { content: "نص"; }</style>',
+      '<input title="Enter name" />',
+      '{% set note = "مرحبا" %}<span>{{ note }}</span>',
+      '{# multi-line comment',
+      'نص داخل تعليق #}',
+      '<p>Visible copy</p>'
+    ].join('\n');
+
+    for (const suffix of ['jinja', 'jinja2', 'j2', 'JINJA2']) {
+      const path = `templates/home.html.${suffix}`;
+      assert.deepEqual(sourceKind(path), { script: false, markup: true, ext: 'jinja2' });
+      assert.deepEqual(
+        scanSource(jinja, path, { allowText: [] }).map((h) => [h.ruleId, h.line, h.column]),
+        [
+          ['source/hardcoded-arabic', 4, 11],
+          ['source/hardcoded-text', 6, 4],
+          ['source/hardcoded-text', 10, 8],
+          ['source/hardcoded-text', 14, 4]
+        ]
+      );
+    }
+    assert.equal(sourceKind('tests/example.j2'), undefined);
+  });
+
+  it('skips Jinja2 expressions, statements, comments and quoted delimiters', () => {
+    const clean = [
+      '{# <p>Hidden example</p> مرحبا #}',
+      '{%- set note = "%} نص" -%}',
+      '<div>{{- _("}} نص") -}}</div>',
+      '<div>{{ {"label": "مرحبا"}}}</div>',
+      '<p>{{- _("مرحبا\\\" ونص") -}}</p>',
+      '<p>{{ _("hello {# not a comment #}") }}</p>',
+      '<input title="{{ _(\'name\') }}" />',
+      '{% for item in items %}<li>{{ item.label }}</li>{% endfor %}',
+      '{% if user %}<p>{{ user.name }}</p>{% endif %}',
+      '<script><p>Not markup</p> "نص"</script>',
+      '<style>.a{content:"مرحبا"}</style>'
+    ].join('\n');
+    assert.deepEqual(scanSource(clean, 'templates/clean.j2', { allowText: [] }), []);
+  });
+
+  it('preserves columns after Jinja2 tags and scans ordinary markup normally', () => {
+    const line = '{% if user %}<p>Visible text</p>{% endif %}';
+    const hits = scanSource(line, 'templates/home.jinja', { allowText: [] });
+    assert.deepEqual(hits.map((h) => [h.line, h.column]), [[1, line.indexOf('Visible') + 1]]);
+    assert.equal(scanSource('<p>مرحبا</p>', 'templates/home.html', { allowText: [] }).length, 1);
+  });
+
   it('supports EJS templates and ignores comments, tags, and script/style blocks', () => {
     assert.deepEqual(sourceKind('views/home.ejs'), { script: false, markup: true, ext: 'ejs' });
     assert.deepEqual(sourceKind('views/partials/Card.EJS'), { script: false, markup: true, ext: 'ejs' });
